@@ -31,15 +31,15 @@ Los sockets comprueban también su sesión local antes de mensajes protegidos y 
 | --- | --- | --- |
 | Login | Solo OIDC Authorization Code + PKCE S256 | OIDC con el mismo flujo y login LOCAL por `POST /api/auth` |
 | Sesiones | PostgreSQL, ID opaco aleatorio, diez horas absolutas | MongoDB, ID opaco aleatorio, diez horas absolutas; `isActive` se exige solo para LOCAL |
-| Guard global | Omite primero las rutas `@Public()`; después valida sesión y usuario locales | Valida el origen HTTP antes de `@Public()`; después valida sesión y usuario locales |
+| Guard global | Omite primero las rutas `@Public()`; después valida sesión y usuario locales | CSRF nativo antes de middleware y guards, incluso en rutas públicas; el guard valida sesión y usuario locales |
 | Cookies de sesión | `HttpOnly`, `SameSite=Lax`, `Path=/`; `Secure` si la URL pública usa HTTPS | `HttpOnly`, `Path=/`; `SameSite` configurable (`lax` por defecto); `Secure` configurable y obligatorio en producción |
 | Cookie OAuth | `HttpOnly`, `SameSite=Lax`, `Path=/auth`; mismo criterio de `Secure` | `HttpOnly`, `SameSite=Lax`, `Path=/auth`; usa `AUTH_COOKIE_SECURE` |
 | CORS HTTP | Un origen UI opcional, con credenciales | Un origen UI opcional, con credenciales |
-| Control adicional de origen | Sin lista de orígenes, comprobación de `Origin`/`Referer`, Fetch Metadata ni token CSRF general en el backend | `assertRequestOrigin()` para métodos distintos de `GET`, `HEAD` y `OPTIONS`; `allowRequest` comprueba el origen del handshake de Socket.IO |
+| Control adicional de origen | Sin lista de orígenes, comprobación de `Origin`/`Referer`, Fetch Metadata ni token CSRF general en el backend | `app.enableCsrfProtection()` para HTTP; `allowRequest` sigue comprobando el origen del handshake de Socket.IO |
 
 Ambos consumen una transacción OAuth de cinco minutos vinculada al navegador mediante cookie, comprueban `state` y `nonce`, canjean el código con PKCE y validan el ID Token antes de crear la sesión local. Ambos eliminan la sesión local y limpian cookies antes de notificar el logout a SIAU, y validan el Logout Token firmado para Back-Channel Logout. No consultan SIAU para validar cada petición ni delegan los permisos locales en él.
 
-El modelo de Intranet no permite eliminar sin más la comprobación de origen de Seguimiento:
+La protección HTTP se configura en `main.ts` mediante `app.enableCsrfProtection()`, antes del parser y de los guards. No se excluyen rutas, ni siquiera las públicas. Sigue siendo necesaria por estos motivos:
 
 - El login LOCAL acepta `login` y `password` mediante el parser `application/x-www-form-urlencoded` predeterminado de Nest/Express. Sin la comprobación de origen, un formulario externo podría iniciar una sesión con credenciales del atacante en el navegador de la víctima. No necesita una cookie previa, por lo que `SameSite=Lax` no evita por sí solo este login CSRF. `state` y PKCE protegen el flujo OIDC, no el login LOCAL.
 - `AUTH_COOKIE_SAME_SITE=none` permite enviar la cookie de sesión en peticiones entre sitios. Quitar el control de origen dejaría expuestas operaciones autenticadas que aceptan peticiones simples, sin otro mecanismo CSRF general en este backend.
@@ -47,15 +47,19 @@ El modelo de Intranet no permite eliminar sin más la comprobación de origen de
 
 `HttpOnly` impide que JavaScript lea la cookie; no impide que el navegador la envíe en una petición inducida. CORS limita el acceso del JavaScript externo a las respuestas y determinadas peticiones con preflight, pero no bloquea los formularios simples. Véanse [OWASP: prevención de CSRF y login CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) y [MDN: CSRF y límites de SameSite](https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/CSRF).
 
-Por ello se conservan `assertRequestOrigin()` y su llamada antes de `@Public()`: una ruta pública de login/logout también puede cambiar la autenticación del navegador. El Back-Channel Logout no necesita una cookie ni un origen de navegador; las llamadas entre servidores sin `Origin` ni `Sec-Fetch-Site: cross-site` siguen llegando a la validación del token firmado. `GET /auth/login` y `GET /auth/callback` ya están exentos de la comprobación de origen; el `403 Origen de solicitud no permitido` descrito corresponde a un método no exento, como el `POST` LOCAL, no a esos `GET` OIDC.
+NestJS comprueba `Sec-Fetch-Site`: permite `same-origin` y `none`, y rechaza los demás valores salvo un `Origin` confiable. Así también rechaza `same-site` sin origen confiable, un caso que antes se permitía si faltaba `Origin`. Cuando falta Fetch Metadata, permite peticiones sin `Origin` (clientes entre servidores) o cuyo `Origin` coincide con `Host`; un origen de la lista confiable también puede pasar. Un rechazo devuelve `403` con el mensaje nativo de NestJS.
+
+La lista mantiene únicamente los orígenes configurados: el público para compatibilidad con proxies que reescriben `Host`, y la UI opcional para Angular servido desde otro origen, por ejemplo en desarrollo. No se agrega automáticamente ningún localhost, dominio SIAU, comodín ni excepción de ruta. CORS sigue configurándose por separado.
+
+El Back-Channel Logout entre servidores llega sin `Origin` ni `Sec-Fetch-Site` y sigue pasando a la validación del token firmado sin excepción CSRF. Una petición de navegador desde un origen ajeno sigue siendo rechazada en ese endpoint. `GET /auth/login` y `GET /auth/callback` siguen admitiendo las navegaciones OIDC entre sitios; `state`, `nonce` y PKCE mantienen su protección específica.
 
 Responsabilidades de las URLs y propiedades actuales:
 
 - `SEG_TRAMITES_PUBLIC_URL` es necesaria para el callback registrado en SIAU y como destino de redirección cuando no hay una UI separada. Su origen alimenta también la lista permitida HTTP y WebSocket.
 - `SEG_TRAMITES_UI_URL` es opcional. Si existe, define los destinos de redirección y el origen CORS HTTP/Socket.IO, y agrega ese origen a la lista permitida. Se omite cuando NestJS sirve Angular desde el mismo origen.
-- `publicOrigin` solo alimenta `trustedOrigins`; `uiOrigin` también configura CORS HTTP y Socket.IO. `trustedOrigins` tiene dos consumidores: la validación HTTP y `SessionIoAdapter.allowRequest`. Incluso si en el futuro se retira la validación HTTP, la lista sigue siendo necesaria para conservar la protección de WebSockets.
+- `publicOrigin` alimenta `trustedOrigins`; `uiOrigin` también configura CORS HTTP y Socket.IO. `trustedOrigins` tiene dos consumidores: CSRF nativo en `main.ts` y `SessionIoAdapter.allowRequest`. La protección HTTP no cubre los handshakes WebSocket, por lo que se conserva la validación del adaptador.
 
-Límites pendientes, anteriores a esta revisión: el control actual permite peticiones sin `Origin` ni Fetch Metadata y no comprueba `Referer`; tampoco cubre efectos secundarios de rutas `GET`. En particular, `GET /api/chat/start/:receiverId` y `GET /api/chat/account/:accountId` pueden crear chats. `SameSite=Lax` admite cookies en navegaciones superiores entre sitios mediante `GET`. Estas rutas deben revisarse por separado; eliminar el control HTTP no resuelve esos límites.
+Límites que permanecen: la protección nativa permite peticiones sin `Origin` ni Fetch Metadata y no comprueba `Referer`; tampoco cubre efectos secundarios de rutas `GET`. En particular, `GET /api/chat/start/:receiverId` y `GET /api/chat/account/:accountId` pueden crear chats. `SameSite=Lax` admite cookies en navegaciones superiores entre sitios mediante `GET`. Estas rutas deben revisarse por separado; esta migración no cambia esas rutas ni sus efectos. Véase la [documentación CSRF de NestJS](https://docs.nestjs.com/security/csrf).
 
 ## Logout
 

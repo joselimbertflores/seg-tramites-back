@@ -2,7 +2,8 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import mongoose, { Document } from 'mongoose';
 
 import { Account, Dependency, Institution } from 'src/modules/administration/schemas';
-import { Procedure, ProcedureDocument } from 'src/modules/procedures/schemas';
+import { Procedure } from 'src/modules/procedures/schemas';
+import type { ProcedureDocument } from 'src/modules/procedures/schemas';
 
 export enum SendStatus {
   Received = 'received',

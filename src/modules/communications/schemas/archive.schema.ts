@@ -2,7 +2,8 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import mongoose, { HydratedDocument, Types } from 'mongoose';
 
 import { Account, Dependency, Institution } from 'src/modules/administration/schemas';
-import { Procedure, ProcedureDocument } from 'src/modules/procedures/schemas';
+import { Procedure } from 'src/modules/procedures/schemas';
+import type { ProcedureDocument } from 'src/modules/procedures/schemas';
 import { Communication } from './communication.schema';
 import { Folder } from './folder.schema';
 

@@ -27,7 +27,8 @@ export class RoleService {
     try {
       return await createdRole.save();
     } catch (error) {
-      if (error?.code === 11000) throw new BadRequestException(`El rol ${role.name} ya existe`);
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000)
+        throw new BadRequestException(`El rol ${role.name} ya existe`);
       throw error;
     }
   }
@@ -40,7 +41,8 @@ export class RoleService {
       const updated = await this.roleModel.findByIdAndUpdate(id, role, { new: true, runValidators: true });
       return updated;
     } catch (error) {
-      if (error?.code === 11000) throw new BadRequestException(`El rol ${role.name} ya existe`);
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000)
+        throw new BadRequestException(`El rol ${role.name} ya existe`);
       throw error;
     }
   }

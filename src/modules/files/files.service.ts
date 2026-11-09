@@ -68,7 +68,7 @@ export class FilesService {
       const filePath = join(this.BASE_UPLOAD_PATH, group, subfolder, fileName);
       await unlink(filePath);
     } catch (error) {
-      if (error.code !== 'ENOENT') {
+      if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT')) {
         throw error;
       }
     }

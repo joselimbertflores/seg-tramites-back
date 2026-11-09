@@ -7,6 +7,9 @@ import { SessionIoAdapter } from './modules/auth/session-io.adapter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const authHttp = app.get(AuthHttpService);
+  // The public origin also supports proxies that rewrite Host; UI is optional.
+  app.enableCsrfProtection();
   app.setGlobalPrefix('api', {
     exclude: [
       { path: 'auth/login', method: RequestMethod.GET },
@@ -19,7 +22,6 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
-  const authHttp = app.get(AuthHttpService);
   if (authHttp.uiOrigin) {
     app.enableCors({ origin: authHttp.uiOrigin, credentials: true });
   }

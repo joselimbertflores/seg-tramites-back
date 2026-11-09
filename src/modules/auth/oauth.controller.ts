@@ -1,6 +1,6 @@
 import { Controller, Get, Req, Res, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { Model } from 'mongoose';
 import { User } from '../users/schemas';
 import { AuthHttpService, OAUTH_TRANSACTION_COOKIE_NAME } from './services/auth-http.service';

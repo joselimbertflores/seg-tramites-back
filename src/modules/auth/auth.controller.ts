@@ -11,7 +11,7 @@ import {
   HttpCode,
   Logger,
 } from '@nestjs/common';
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 
 import { LocalLoginDto, ChangePasswordDto } from './dto';
 import { GetUserRequest, Public } from './decorators';

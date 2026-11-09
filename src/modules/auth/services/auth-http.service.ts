@@ -1,7 +1,7 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { parse } from 'cookie';
-import { CookieOptions, Request, Response } from 'express';
+import { CookieOptions, Response } from 'express';
 import { EnvVars } from 'src/config';
 
 export const SESSION_COOKIE_NAME = 'seg_tramites_session';
@@ -50,17 +50,6 @@ export class AuthHttpService {
   clearTransaction(response: Response): void {
     // LOCAL endpoints cannot read Path=/auth cookies; pending Mongo transactions are left to TTL cleanup.
     response.clearCookie(OAUTH_TRANSACTION_COOKIE_NAME, this.options('/auth', true));
-  }
-
-  assertRequestOrigin(request: Request): void {
-    if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
-    const origin = request.headers.origin;
-    if (
-      (origin && !this.trustedOrigins.includes(origin)) ||
-      (!origin && request.headers['sec-fetch-site'] === 'cross-site')
-    ) {
-      throw new ForbiddenException('Origen de solicitud no permitido');
-    }
   }
 
   frontendUrl(path: string, error?: string): string {

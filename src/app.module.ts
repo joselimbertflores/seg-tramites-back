@@ -27,8 +27,10 @@ import { join } from 'path';
     ConfigModule.forRoot({
       validationSchema,
       validationOptions: {
-        abortEarly: false,
-        allowUnknown: true,
+        libraryOptions: {
+          abortEarly: false,
+          allowUnknown: true,
+        },
       },
       isGlobal: true,
     }),

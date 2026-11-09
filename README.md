@@ -18,7 +18,7 @@ Este sistema permite gestionar y dar seguimiento a trámites internos y externos
 
 Antes de iniciar, asegúrate de tener instalado:
 
-- Node.js
+- Node.js 24.15+ (rama 24 LTS) o 26+. Se usa Node.js 24.21.0 para la verificación de esta migración; Jest con los paquetes ESM de NestJS 12 requiere Node.js 24.9+.
 - npm
 - MongoDB
 
@@ -46,3 +46,7 @@ npm run start:dev
 npm run build
 npm run start:prod
 ```
+
+## Migración a NestJS 12
+
+Configuración, pruebas y verificaciones de despliegue: [notas de migración](docs/nestjs12-migration.md).

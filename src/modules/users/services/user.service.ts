@@ -42,7 +42,7 @@ export class UserService {
     try {
       await createdUser.save(session ? { session } : {});
     } catch (error) {
-      if (error.code === 11000) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
         throw new BadRequestException(`El login ${userDto.login} ya existe`);
       }
       throw new InternalServerErrorException('Error create user');
@@ -63,7 +63,7 @@ export class UserService {
       const updatedUser = await this.userModel.findByIdAndUpdate(id, userDto, { new: true }).populate('roles');
       return this.plainUser(updatedUser);
     } catch (error) {
-      if (error.code === 11000) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
         throw new BadRequestException(`Login ${userDto.login} already exists`);
       }
       throw new InternalServerErrorException('Error update user');

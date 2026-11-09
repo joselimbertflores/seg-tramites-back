@@ -14,7 +14,7 @@ import { GroupwareService } from '../groupware.service';
 import { WsRequirePermission } from '../../auth/decorators';
 import { SessionGuard } from '../../auth/guards/session.guard';
 import { SystemResource } from '../../auth/constants';
-import { IKickUserData } from '../interfaces';
+import type { IKickUserData } from '../interfaces';
 import { User } from '../../users/schemas';
 
 interface canceledCommunications {

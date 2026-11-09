@@ -1,6 +1,6 @@
 import { Controller, Get, Param, ParseFilePipeBuilder, Post, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
+import type { Response } from 'express';
 
 import { CustomFileTypeValidator } from './validators/custom-file-type.validator';
 import { ALLOWED_FILE_TYPES } from './constants';
