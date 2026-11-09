@@ -30,12 +30,33 @@ export class OAuthTransactionService {
     };
   }
 
-  async consume(id: string, state: string): Promise<OAuthTransaction | null> {
-    // Atomic removal also consumes expired transactions and incorrect state attempts.
-    const transaction = await this.transactions.findOneAndDelete({ _id: id }, { includeResultMetadata: false });
-    if (!transaction || transaction.expiresAt.getTime() <= Date.now()) return null;
-    return timingSafeEqual(Buffer.from(transaction.stateHash, 'hex'), this.hash(state)) ? transaction : null;
+ async consume(
+  id: string,
+  state: string
+): Promise<OAuthTransaction | null> {
+  const transaction = await this.transactions.findOneAndDelete(
+    { _id: id },
+    { includeResultMetadata: false }
+  );
+
+  if (!transaction || transaction.expiresAt.getTime() <= Date.now()) {
+    return null;
   }
+
+  const storedHash = Uint8Array.from(
+    Buffer.from(transaction.stateHash, 'hex')
+  );
+
+  const receivedHash = Uint8Array.from(this.hash(state));
+
+  if (storedHash.length !== receivedHash.length) {
+    return null;
+  }
+
+  return timingSafeEqual(storedHash, receivedHash)
+    ? transaction
+    : null;
+}
 
   async discard(id?: string): Promise<void> {
     if (id) await this.transactions.deleteOne({ _id: id });
