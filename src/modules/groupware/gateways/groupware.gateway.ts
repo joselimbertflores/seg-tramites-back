@@ -6,13 +6,11 @@ import {
   WebSocketServer,
   MessageBody,
 } from '@nestjs/websockets';
-import { UseGuards } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 
 import { Communication } from '../../communications/schemas';
 import { GroupwareService } from '../groupware.service';
 import { WsRequirePermission } from '../../auth/decorators';
-import { SessionGuard } from '../../auth/guards/session.guard';
 import { SystemResource } from '../../auth/constants';
 import type { IKickUserData } from '../interfaces';
 import { User } from '../../users/schemas';
@@ -21,22 +19,16 @@ interface canceledCommunications {
   toUser: string;
   id: string;
 }
-@UseGuards(SessionGuard)
 @WebSocketGateway()
 export class GroupwareGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server: Server;
 
   constructor(private groupwareService: GroupwareService) {}
 
-  async handleConnection(client: Socket): Promise<void> {
-    try {
-      const user: User = client.data.user;
-      if (!user) throw new Error('Authenticated user missing');
-      this.groupwareService.onClientConnected(client.id, { userId: user._id.toString(), fullname: user.fullname });
-      this.server.emit('clientsList', this.groupwareService.getClients());
-    } catch (error) {
-      client.disconnect();
-    }
+  handleConnection(client: Socket): void {
+    const user: User = client.data.user;
+    this.groupwareService.onClientConnected(client.id, { userId: user._id.toString(), fullname: user.fullname });
+    this.server.emit('clientsList', this.groupwareService.getClients());
   }
 
   handleDisconnect(client: Socket): void {

@@ -9,7 +9,9 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const authHttp = app.get(AuthHttpService);
   // The public origin also supports proxies that rewrite Host; UI is optional.
-  app.enableCsrfProtection();
+  app.enableCsrfProtection({
+    trustedOrigins: authHttp.trustedOrigins,
+  });
   app.setGlobalPrefix('api', {
     exclude: [
       { path: 'auth/login', method: RequestMethod.GET },

@@ -8,6 +8,7 @@ import { generatePassword } from 'src/helpers';
 import { CreateUserDto, UpdateUserDto } from '../dtos';
 import { User } from '../schemas';
 import { RoleService } from './role.service';
+import { AuthSessionService } from '../../auth/services/auth-session.service';
 
 export interface IdentityShadowUser {
   externalKey: string;
@@ -16,7 +17,11 @@ export interface IdentityShadowUser {
 
 @Injectable()
 export class UserService {
-  constructor(@InjectModel(User.name) private userModel: Model<User>, private roleService: RoleService) {}
+  constructor(
+    @InjectModel(User.name) private userModel: Model<User>,
+    private roleService: RoleService,
+    private sessions: AuthSessionService,
+  ) {}
 
   async findAll({ limit, offset, term }: PaginationDto) {
     const query: FilterQuery<User> = {
@@ -61,6 +66,7 @@ export class UserService {
 
     try {
       const updatedUser = await this.userModel.findByIdAndUpdate(id, userDto, { new: true }).populate('roles');
+      if (userDto.isActive === false) await this.sessions.deleteLocalByUser(id);
       return this.plainUser(updatedUser);
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {

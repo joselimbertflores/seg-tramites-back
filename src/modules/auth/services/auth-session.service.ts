@@ -59,6 +59,13 @@ export class AuthSessionService {
     for (const session of sessions) this.events.emit('deleted', session._id);
   }
 
+  async deleteLocalByUser(userId: string): Promise<void> {
+    const filter = { authMethod: 'LOCAL', user: userId };
+    const sessions = await this.sessions.find(filter).select('_id').lean();
+    await this.sessions.deleteMany(filter);
+    for (const session of sessions) this.events.emit('deleted', session._id);
+  }
+
   private async reject(id: string): Promise<never> {
     await this.delete(id);
     throw new UnauthorizedException('La sesión ha expirado o ya no es válida');
