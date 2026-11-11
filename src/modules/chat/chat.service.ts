@@ -94,7 +94,7 @@ export class ChatService {
         ...messageDto,
       });
 
-      newMessage.save({ session });
+      await newMessage.save({ session });
 
       await this.messageModel.populate(newMessage, { path: 'sender', select: 'fullname', options: { session } });
 
