@@ -143,6 +143,7 @@ export const SYSTEM_RESOURCES = [
       { value: reportType.EFFICIENCY, label: 'Eficiencia' },
       { value: reportType.UNIT_CORRESPONDENCE_STATUS, label: 'Estado correspondencia por unidad' },
       { value: reportType.LOCATION, label: 'Ubicación' },
+      { value: reportType.PENDING_BY_UNIT, label: 'Trámites pendientes por unidad y servidor público' },
     ],
   },
 ];

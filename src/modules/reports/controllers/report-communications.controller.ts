@@ -63,6 +63,12 @@ export class ReportCommunicationsController {
     return this.reportService.getCorrespondenceStatusByUnit(body, account.dependencia._id);
   }
 
+  @RequirePermission(SystemResource.REPORTS, reportType.PENDING_BY_UNIT)
+  @Get('pending-by-unit/:institutionId')
+  getPendingByUnit(@Param('institutionId', IsMongoidPipe) institutionId: string) {
+    return this.reportService.getPendingByUnit(institutionId);
+  }
+
   @HttpCode(HttpStatus.OK)
   @RequirePermission(SystemResource.REPORTS, reportType.UNIT_CORRESPONDENCE_STATUS)
   @Get('inbox/:accountId')

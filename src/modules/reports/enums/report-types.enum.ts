@@ -8,4 +8,5 @@ export enum reportType {
   EFFICIENCY = 'efficiency',
   UNIT_CORRESPONDENCE_STATUS = 'unit_correspondence_status',
   LOCATION = 'location',
+  PENDING_BY_UNIT = 'pending_by_unit',
 }

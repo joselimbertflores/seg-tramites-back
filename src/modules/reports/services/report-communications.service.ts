@@ -12,6 +12,15 @@ import {
 import { Account } from 'src/modules/administration/schemas';
 import { PaginationDto } from 'src/modules/common';
 
+export interface PendingReportAccount {
+  id: string;
+  fullName: string | null;
+  jobTitle: string | null;
+  inbox: { pending: number; received: number; subtotal: number };
+  outbox: { pending: number; autoRejected: number; subtotal: number };
+  total: number;
+}
+
 @Injectable()
 export class ReportCommunicationsService {
   constructor(
@@ -144,6 +153,92 @@ export class ReportCommunicationsService {
         }),
       };
     });
+  }
+
+  async getPendingByUnit(institutionId: string) {
+    const accounts = await this.accountModel
+      .find({ institution: institutionId })
+      .select('dependencia officer jobtitle')
+      .populate({ path: 'dependencia', select: 'nombre' })
+      .populate({ path: 'officer', select: 'nombre paterno materno' });
+
+    if (!accounts.length) return { generatedAt: new Date(), dependencies: [], total: 0 };
+
+    const accountIds = accounts.map(({ _id }) => _id);
+    const [inboxCounts, outboxCounts] = await Promise.all([
+      this.communicationModel.aggregate<{ _id: Types.ObjectId; pending: number; received: number }>([
+        {
+          $match: {
+            'recipient.account': { $in: accountIds },
+            status: { $in: [SendStatus.Pending, SendStatus.Received] },
+          },
+        },
+        {
+          $group: {
+            _id: '$recipient.account',
+            pending: { $sum: { $cond: [{ $eq: ['$status', SendStatus.Pending] }, 1, 0] } },
+            received: { $sum: { $cond: [{ $eq: ['$status', SendStatus.Received] }, 1, 0] } },
+          },
+        },
+      ]),
+      this.communicationModel.aggregate<{ _id: Types.ObjectId; pending: number; autoRejected: number }>([
+        {
+          $match: {
+            'sender.account': { $in: accountIds },
+            status: { $in: [SendStatus.Pending, SendStatus.AutoRejected] },
+          },
+        },
+        {
+          $group: {
+            _id: '$sender.account',
+            pending: { $sum: { $cond: [{ $eq: ['$status', SendStatus.Pending] }, 1, 0] } },
+            autoRejected: { $sum: { $cond: [{ $eq: ['$status', SendStatus.AutoRejected] }, 1, 0] } },
+          },
+        },
+      ]),
+    ]);
+
+    const inboxByAccount = new Map(inboxCounts.map((counts) => [String(counts._id), counts]));
+    const outboxByAccount = new Map(outboxCounts.map((counts) => [String(counts._id), counts]));
+    const byDependency = new Map<
+      string | null,
+      { id: string | null; name: string; accounts: PendingReportAccount[]; total: number }
+    >();
+    let total = 0;
+
+    for (const account of accounts) {
+      const id = String(account._id);
+      const { pending: inboxPending = 0, received = 0 } = inboxByAccount.get(id) ?? {};
+      const { pending: outboxPending = 0, autoRejected = 0 } = outboxByAccount.get(id) ?? {};
+      const inbox = { pending: inboxPending, received, subtotal: inboxPending + received };
+      const outbox = { pending: outboxPending, autoRejected, subtotal: outboxPending + autoRejected };
+      const accountTotal = inbox.subtotal + outbox.subtotal;
+
+      const dependencyId = account.dependencia ? String(account.dependencia._id) : null;
+      let dependency = byDependency.get(dependencyId);
+      if (!dependency) {
+        dependency = { id: dependencyId, name: account.dependencia?.nombre ?? 'Sin dependencia', accounts: [], total: 0 };
+        byDependency.set(dependencyId, dependency);
+      }
+
+      dependency.accounts.push({
+        id,
+        fullName: account.officer?.fullName ?? null,
+        jobTitle: account.jobtitle ?? null,
+        inbox,
+        outbox,
+        total: accountTotal,
+      });
+      dependency.total += accountTotal;
+      total += accountTotal;
+    }
+
+    const dependencies = [...byDependency.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+    for (const dependency of dependencies) {
+      dependency.accounts.sort((a, b) => b.total - a.total || (a.fullName ?? '').localeCompare(b.fullName ?? ''));
+    }
+
+    return { generatedAt: new Date(), dependencies, total };
   }
 
   async getCorrespondenceByAccount(accountId: string, params: GetCorrespondenceByAccountDto) {
