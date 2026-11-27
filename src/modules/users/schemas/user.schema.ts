@@ -51,6 +51,7 @@ export const UserSchema = SchemaFactory.createForClass(User);
 UserSchema.index(
   { login: 1 },
   {
+    name: 'login_unique_partial',
     unique: true,
     partialFilterExpression: {
       login: { $type: 'string' },
